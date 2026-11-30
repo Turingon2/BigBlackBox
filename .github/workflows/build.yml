@@ -18,6 +18,7 @@ jobs:
           7z e libusb.7z -olibusb "VS2015-x64\dll\libusb-1.0.dll"
       - run: pyinstaller --onefile --name SensorTrigger sensor.py
       - run: pyinstaller --onefile --name SensorTriggerEnter sensor_enter.py
+      - run: pyinstaller --onefile --name SensorTriggerSpace sensor_space.py
       #- run: pyinstaller --onefile --name SensorTriggerUSBEnter sensor_usb_enter.py --add-binary "libusb/libusb-1.0.dll;."
       - uses: actions/upload-artifact@v4
         with:

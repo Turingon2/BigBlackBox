@@ -181,15 +181,42 @@ class UsbBackend:
         self.dev = None
 
 
+def make_key_presser(pynput_key_name, xdotool_key):
+    """Return a function that presses the given key, or (None, reason)."""
+    try:
+        from pynput.keyboard import Controller, Key
+        key = getattr(Key, pynput_key_name)
+        kb = Controller()
+
+        def press():
+            kb.press(key)
+            kb.release(key)
+        return press, "pynput"
+    except ImportError:
+        pass
+    if shutil.which("xdotool"):
+        return (lambda: subprocess.run(["xdotool", "key", xdotool_key],
+                                        check=False)), "xdotool"
+    return None, None
+
+
 def make_enter_presser():
-    """Return a function that presses Enter, or (None, reason)."""
+    return make_key_presser("enter", "Return")
+
+
+def make_space_presser():
+    return make_key_presser("space", "space")
+
+
+def make_space_presser():
+    """Return a function that presses Space, or (None, reason)."""
     try:
         from pynput.keyboard import Controller, Key
         kb = Controller()
 
         def press():
-            kb.press(Key.enter)
-            kb.release(Key.enter)
+            kb.press(Key.space)
+            kb.release(Key.space)
         return press, "pynput"
     except ImportError:
         pass
@@ -227,21 +254,27 @@ def main():
     g.add_argument("--normal", action="store_true", help="print 'sensor activated' per pulse (default)")
     g.add_argument("--debug", action="store_true", help="dump every raw modem-status poll + events")
     g.add_argument("--enter", action="store_true", help="also press ENTER on each pulse (pynput/xdotool)")
+    g.add_argument("--space", action="store_true",
+                   help="also press SPACE on each pulse (pynput/xdotool)")
     ap.add_argument("--backend", choices=["auto", "serial", "usb"], default="auto")
     ap.add_argument("--port", default=None,
                     help="force a port (e.g. COM3); default: auto-detect the CH340 by USB ID")
     args = ap.parse_args()
-    mode = "debug" if args.debug else "enter" if args.enter else "normal"
+    mode = ("debug" if args.debug else
+        "enter" if args.enter else
+        "space" if args.space else
+        "normal")
 
     press = None
-    if mode == "enter":
-        press, how = make_enter_presser()
+    if mode in ("enter", "space"):
+        press, how = make_enter_presser() if mode == "enter" else make_space_presser()
         if press is None:
             print("warning: no keyboard injection available - install pynput "
-                  "(python -m pip install pynput) or xdotool; continuing without --enter effect",
+                  "(python -m pip install pynput) or xdotool; continuing without key presses",
                   file=sys.stderr)
         else:
-            print(f"keyboard injection via {how}: ENTER will be pressed on each sensor pulse",
+            keyname = "ENTER" if mode == "enter" else "SPACE"
+            print(f"keyboard injection via {how}: {keyname} will be pressed on each sensor pulse",
                   file=sys.stderr)
 
     be = open_backend(args)

@@ -1,0 +1,25 @@
+name: build-exe
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller pyserial pynput pyusb
+      - name: Fetch libusb-1.0.dll for the USB variant
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/libusb/libusb/releases/download/v1.0.27/libusb-1.0.27.7z -OutFile libusb.7z
+          7z e libusb.7z -olibusb "VS2015-x64\dll\libusb-1.0.dll"
+      - run: pyinstaller --onefile --name SensorTrigger sensor.py
+      - run: pyinstaller --onefile --name SensorTriggerEnter sensor_enter.py
+      - run: pyinstaller --onefile --name SensorTriggerUSBEnter sensor_usb_enter.py --add-binary "libusb/libusb-1.0.dll;."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SensorTrigger
+          path: dist/*.exe
